@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import { QueryFailedError } from 'typeorm';
 import { ROLES } from 'src/common/constants/roles.constants';
 import { RolesService } from 'src/features/roles/roles.service';
 import { EmailQueue } from 'src/infrastructure/queue/email.queue';
@@ -25,6 +26,8 @@ export class UsersService {
     const date = new Date();
     const entity = new UserEntity();
 
+    bodyDto.email = this.normalizeEmail(bodyDto.email);
+
     const userExists = await this.repository.findByEmail(bodyDto.email);
 
     if (userExists) {
@@ -39,13 +42,31 @@ export class UsersService {
 
     user.role = role;
 
-    await this.repository.save(user);
+    try {
+      await this.repository.save(user);
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code === '23505'
+      ) {
+        throw new ConflictException('E-mail já cadastrado.');
+      }
+
+      throw error;
+    }
 
     const code = this.emailVerificationService.generateCode();
 
-    await this.emailVerificationService.saveCode(user.id, code);
-
-    await this.emailQueue.addVerificationEmail(user.id, bodyDto.email, code);
+    try {
+      await this.emailVerificationService.saveCode(user.id, code);
+      await this.emailQueue.addVerificationEmail(user.id, bodyDto.email, code);
+    } catch (error) {
+      await Promise.allSettled([
+        this.emailVerificationService.deleteCode(user.id),
+        this.repository.deleteById(user.id),
+      ]);
+      throw error;
+    }
 
     return user.id;
   }
@@ -64,8 +85,21 @@ export class UsersService {
     return user;
   }
 
-  async findAll(): Promise<UserEntity[]> {
-    return this.repository.findAll();
+  async findByIdOrNull(id: number): Promise<UserEntity | null> {
+    return this.repository.findById(id);
+  }
+
+  async findByIdForAuthentication(id: number): Promise<UserEntity | null> {
+    return this.repository.findByIdWithPassword(id);
+  }
+
+  async findAll(
+    page: number,
+    limit: number,
+  ): Promise<{ users: UserEntity[]; total: number }> {
+    const [users, total] = await this.repository.findAll(page, limit);
+
+    return { users, total };
   }
 
   async deleteById(id: number): Promise<void> {
@@ -75,6 +109,10 @@ export class UsersService {
   }
 
   async findByEmail(email: string): Promise<UserEntity | null> {
-    return this.repository.findByEmail(email);
+    return this.repository.findByEmail(this.normalizeEmail(email));
+  }
+
+  private normalizeEmail(email: string): string {
+    return email.trim().toLowerCase();
   }
 }

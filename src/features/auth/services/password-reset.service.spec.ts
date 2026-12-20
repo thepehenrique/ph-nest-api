@@ -9,4 +9,20 @@ describe('PasswordResetService', () => {
       expect(service.generateCode()).toMatch(/^\d{6}$/);
     }
   });
+
+  it('limits attempts per user independently of the request IP', async () => {
+    const redis = {
+      incrementWithExpiration: jest
+        .fn()
+        .mockResolvedValueOnce(5)
+        .mockResolvedValueOnce(6),
+    };
+    const service = new PasswordResetService(redis as unknown as RedisService);
+    await expect(service.recordAttempt(42)).resolves.toBe(true);
+    await expect(service.recordAttempt(42)).resolves.toBe(false);
+    expect(redis.incrementWithExpiration).toHaveBeenCalledWith(
+      'password-reset-attempts:42',
+      600,
+    );
+  });
 });

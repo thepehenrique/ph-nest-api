@@ -1,4 +1,4 @@
-import { IsInt, IsNotEmpty, IsString, Min } from 'class-validator';
+import { IsInt, IsNotEmpty, IsString, MaxLength, Min } from 'class-validator';
 
 export class SendMessageDto {
   @IsInt()
@@ -7,5 +7,6 @@ export class SendMessageDto {
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(4000)
   content: string;
 }

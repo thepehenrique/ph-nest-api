@@ -1,8 +1,8 @@
-import { IsInt, IsNotEmpty, IsObject } from 'class-validator';
+import { IsInt, IsNotEmpty, IsObject, Min } from 'class-validator';
 
 export class WebRTCIceCandidateDto {
   @IsInt()
-  @IsNotEmpty()
+  @Min(1)
   receiverId: number;
 
   @IsObject()

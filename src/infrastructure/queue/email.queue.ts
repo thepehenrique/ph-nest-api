@@ -1,18 +1,28 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
+import Redis from 'ioredis';
+import { randomUUID } from 'crypto';
+import { redisOptions } from '../redis/redis-options';
 
 @Injectable()
-export class EmailQueue {
+export class EmailQueue implements OnModuleDestroy {
   private readonly queue: Queue;
+  private readonly connection: Redis;
 
   constructor(configService: ConfigService) {
-    this.queue = new Queue('email', {
-      connection: {
-        host: configService.getOrThrow<string>('REDIS_HOST'),
-        port: configService.getOrThrow<number>('REDIS_PORT'),
-      },
+    this.connection = new Redis({
+      ...redisOptions(configService),
+      maxRetriesPerRequest: null,
     });
+    this.queue = new Queue('email', {
+      connection: this.connection,
+    });
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.queue.close();
+    this.connection.disconnect();
   }
 
   async addWelcomeEmail(userId: number, email: string): Promise<void> {
@@ -51,7 +61,7 @@ export class EmailQueue {
         code,
       },
       {
-        jobId: `verification-email-${userId}`,
+        jobId: `verification-email-${userId}-${randomUUID()}`,
 
         attempts: 3,
 

@@ -6,6 +6,7 @@ import {
   Length,
   MinLength,
 } from 'class-validator';
+import { MaxPasswordBytes } from '../../../common/validators/max-password-bytes.decorator';
 
 export class ResetPasswordDto {
   @ApiProperty()
@@ -22,5 +23,6 @@ export class ResetPasswordDto {
   @IsString()
   @IsNotEmpty()
   @MinLength(8)
+  @MaxPasswordBytes()
   password: string;
 }

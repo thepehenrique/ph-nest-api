@@ -25,9 +25,21 @@ export class PasswordResetService {
     return this.redisService.get(key);
   }
 
+  async consumeCode(userId: number, code: string): Promise<boolean> {
+    return this.redisService.consumeIfEqual(`password-reset:${userId}`, code);
+  }
+
   async deleteCode(userId: number): Promise<void> {
     const key = `password-reset:${userId}`;
 
     await this.redisService.delete(key);
+  }
+
+  async recordAttempt(userId: number): Promise<boolean> {
+    const count = await this.redisService.incrementWithExpiration(
+      `password-reset-attempts:${userId}`,
+      this.codeExpiration,
+    );
+    return count <= 5;
   }
 }

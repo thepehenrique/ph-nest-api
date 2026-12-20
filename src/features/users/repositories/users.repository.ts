@@ -22,11 +22,23 @@ export class UsersRepository {
       .getOne();
   }
 
-  async findAll(): Promise<UserEntity[]> {
+  async findByIdWithPassword(id: number): Promise<UserEntity | null> {
+    return this.repository
+      .createQueryBuilder('user')
+      .addSelect('user.password')
+      .leftJoinAndSelect('user.role', 'role')
+      .where('user.id = :id', { id })
+      .getOne();
+  }
+
+  async findAll(page: number, limit: number): Promise<[UserEntity[], number]> {
     return this.repository
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.role', 'role')
-      .getMany();
+      .orderBy('user.id', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
   }
 
   async findByEmail(email: string): Promise<UserEntity | null> {

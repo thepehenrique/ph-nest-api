@@ -7,6 +7,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { UserEntity } from '../entities/users.entity';
+import { MaxPasswordBytes } from '../../../common/validators/max-password-bytes.decorator';
 
 export class CreateUserDto {
   @ApiProperty({
@@ -28,14 +29,14 @@ export class CreateUserDto {
   email: string;
 
   @ApiProperty({
-    description: 'Senha do usuário',
+    description: 'Senha do usuário, com até 72 bytes em UTF-8',
     minLength: 8,
-    maxLength: 255,
+    maxLength: 72,
   })
   @IsNotEmpty()
   @IsString()
   @MinLength(8)
-  @MaxLength(255)
+  @MaxPasswordBytes()
   password: string;
 
   constructor(init?: Partial<CreateUserDto>) {

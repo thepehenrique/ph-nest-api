@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: ph_nest_api_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ph_nest_api_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      NODE_ENV: test
+      APP_PORT: 3000
+      CORS_ORIGINS: http://localhost:5173
+      TRUST_PROXY: "false"
+      DATABASE_SUPABASE: postgresql://postgres:postgres@localhost:5432/ph_nest_api_test
+      DATABASE_SSL: "false"
+      DATABASE_SYNCHRONIZE: "false"
+      JWT_SECRET: ci-secret-with-at-least-32-characters
+      JWT_EXPIRES_IN: 15m
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      REFRESH_TOKEN_EXPIRES_IN: 604800
+      SMTP_HOST: localhost
+      SMTP_PORT: 1025
+      SMTP_SECURE: "false"
+      SMTP_USER: ci
+      SMTP_PASSWORD: ci
+      SMTP_FROM: noreply@example.com
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test -- --runInBand
+      - run: npm run build
+      - run: npm run test:e2e
+      - run: npm audit --omit=dev --audit-level=high

@@ -2,10 +2,13 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   ParseIntPipe,
   Post,
+  Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -28,6 +31,10 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { ROLES } from 'src/common/constants/roles.constants';
 import { UserResponseDto } from './dto/user-response.dto';
 import { UsersService } from './services/users.service';
+import type { AuthenticatedRequest } from '../auth/dto/authenticated-request.dto';
+import { RateLimit } from '../../infrastructure/rate-limit/rate-limit.decorator';
+import { ListUsersQueryDto } from './dto/list-users-query.dto';
+import { PaginatedUsersResponseDto } from './dto/paginated-users-response.dto';
 
 @ApiTags('Users')
 @Controller('users')
@@ -35,6 +42,7 @@ export class UsersController {
   constructor(private readonly service: UsersService) {}
 
   @Post()
+  @RateLimit(5, 60)
   @ApiOperation({
     summary: 'Cadastrar usuário',
   })
@@ -58,14 +66,22 @@ export class UsersController {
   })
   async findById(
     @Param('id', ParseIntPipe) id: number,
+    @Req() request: AuthenticatedRequest,
   ): Promise<UserResponseDto> {
+    if (request.user.id !== id && request.user.role.name !== ROLES.ADMIN) {
+      throw new ForbiddenException(
+        'Usuário não possui permissão para acessar este recurso.',
+      );
+    }
+
     const user = await this.service.findById(id);
 
     return UserResponseDto.fromEntity(user);
   }
 
   @Get()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(ROLES.ADMIN)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Buscar todos os usuários',
@@ -74,12 +90,22 @@ export class UsersController {
   @ApiBadRequestResponse({ type: ErrorResponseDto })
   @ApiNotFoundResponse({ type: ErrorResponseDto })
   @ApiOkResponse({
-    type: UserResponseDto,
+    type: PaginatedUsersResponseDto,
   })
-  async findAll(): Promise<UserResponseDto[]> {
-    const users = await this.service.findAll();
+  async findAll(
+    @Query() query: ListUsersQueryDto,
+  ): Promise<PaginatedUsersResponseDto> {
+    const { users, total } = await this.service.findAll(
+      query.page,
+      query.limit,
+    );
 
-    return users.map((user) => UserResponseDto.fromEntity(user));
+    return {
+      data: users.map((user) => UserResponseDto.fromEntity(user)),
+      total,
+      page: query.page,
+      limit: query.limit,
+    };
   }
 
   @Delete(':id')

@@ -9,4 +9,7 @@ export class ErrorResponseDto {
   message?: string | string[];
 
   error?: string;
+
+  @ApiProperty()
+  requestId?: string;
 }

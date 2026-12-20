@@ -64,6 +64,7 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @RateLimit(10, 60)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Renovar token de acesso',
@@ -105,8 +106,8 @@ export class AuthController {
   })
   async forgotPassword(
     @Body() forgotPasswordDto: VerificationDto,
-  ): Promise<void> {
-    await this.service.forgotPassword(forgotPasswordDto);
+  ): Promise<{ message: string }> {
+    return this.service.forgotPassword(forgotPasswordDto);
   }
 
   @Post('reset-password')

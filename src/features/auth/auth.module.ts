@@ -37,6 +37,6 @@ import { PasswordResetService } from './services/password-reset.service';
     RefreshTokenService,
     PasswordResetService,
   ],
-  exports: [JwtModule],
+  exports: [JwtModule, RefreshTokenService],
 })
 export class AuthModule {}

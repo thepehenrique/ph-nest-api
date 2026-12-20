@@ -54,17 +54,17 @@ export class AuthService {
       throw new ForbiddenException('Usuário inativo.');
     }
 
+    const { sessionId, refreshToken } =
+      await this.refreshTokenService.create(user);
+
     const payload = {
+      sid: sessionId,
       sub: user.id,
       email: user.email,
       role: user.role.name,
     };
 
     const accessToken = await this.jwtService.signAsync(payload);
-
-    const refreshToken = this.refreshTokenService.generate();
-
-    await this.refreshTokenService.store(user.id, refreshToken);
 
     return {
       accessToken,
@@ -73,29 +73,24 @@ export class AuthService {
   }
 
   async refresh(refreshToken: string) {
-    const userId = await this.refreshTokenService.getUserId(refreshToken);
-
-    if (!userId) {
+    const rotated = await this.refreshTokenService.rotate(refreshToken);
+    if (!rotated) {
       throw new UnauthorizedException('Refresh token inválido ou expirado.');
     }
-
-    const user = await this.usersService.findById(userId);
-
-    if (!user) {
-      throw new UnauthorizedException('Usuário não encontrado.');
+    const userId = await this.refreshTokenService.getUserId(rotated.sessionId);
+    const user = userId
+      ? await this.usersService.findByIdForAuthentication(userId)
+      : null;
+    if (
+      !user ||
+      !user.isActive ||
+      !(await this.refreshTokenService.isValid(rotated.sessionId, user))
+    ) {
+      throw new UnauthorizedException('Sessão inválida ou expirada.');
     }
-
-    if (!user.isActive) {
-      throw new UnauthorizedException('Usuário inativo.');
-    }
-
-    await this.refreshTokenService.revoke(refreshToken);
-
-    const newRefreshToken = this.refreshTokenService.generate();
-
-    await this.refreshTokenService.store(user.id, newRefreshToken);
 
     const payload = {
+      sid: rotated.sessionId,
       sub: user.id,
       email: user.email,
       role: user.role.name,
@@ -105,7 +100,7 @@ export class AuthService {
 
     return {
       accessToken,
-      refreshToken: newRefreshToken,
+      refreshToken: rotated.refreshToken,
     };
   }
 
@@ -144,12 +139,8 @@ export class AuthService {
       resendVerificationDto.email,
     );
 
-    if (!user) {
-      throw new UnauthorizedException('E-mail ou senha inválidos.');
-    }
-
-    if (user.isEmailVerified) {
-      throw new BadRequestException('E-mail já confirmado.');
+    if (!user || user.isEmailVerified) {
+      return;
     }
 
     const code = this.emailVerificationService.generateCode();
@@ -192,15 +183,19 @@ export class AuthService {
       );
     }
 
-    const storedCode = await this.passwordResetService.getCode(user.id);
-
-    if (!storedCode) {
+    const allowed = await this.passwordResetService.recordAttempt(user.id);
+    if (!allowed) {
       throw new BadRequestException(
         'Código de recuperação inválido ou expirado.',
       );
     }
 
-    if (storedCode !== resetPasswordDto.code) {
+    if (
+      !(await this.passwordResetService.consumeCode(
+        user.id,
+        resetPasswordDto.code,
+      ))
+    ) {
       throw new BadRequestException(
         'Código de recuperação inválido ou expirado.',
       );
@@ -209,8 +204,6 @@ export class AuthService {
     user.password = await bcrypt.hash(resetPasswordDto.password, 10);
 
     await this.usersService.update(user);
-
-    await this.passwordResetService.deleteCode(user.id);
   }
 
   async logout(refreshToken: string): Promise<void> {
