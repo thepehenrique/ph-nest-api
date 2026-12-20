@@ -1,11 +1,10 @@
-version: '3.9'
-
 services:
   api:
     container_name: ph-nest-api
 
     build:
       context: .
+      target: development
 
     ports:
       - "3000:3000"
@@ -14,27 +13,66 @@ services:
       - .:/app
       - /app/node_modules
 
+    env_file:
+      - .env
+
     environment:
       NODE_ENV: development
+      JWT_SECRET: development-only-secret-change-before-production
+      JWT_EXPIRES_IN: 15m
+      DATABASE_SUPABASE: postgresql://postgres:postgres@postgres:5432/ph_nest_api
+      DATABASE_SSL: "false"
+      DATABASE_SYNCHRONIZE: "false"
       REDIS_HOST: redis
       REDIS_PORT: 6379
 
     depends_on:
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
-    command: npm run start:dev
+    command: sh -c "npm ci && npm run start:dev"
 
   redis:
     image: redis:7-alpine
     container_name: ph-redis
 
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
     volumes:
       - redis_data:/data
 
     command: redis-server --appendonly yes
 
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: ph-postgres
+
+    environment:
+      POSTGRES_DB: ph_nest_api
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+
+    ports:
+      - "127.0.0.1:5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ph_nest_api"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   redis_data:
+  postgres_data:

@@ -93,11 +93,25 @@ export function validateEnvironment(
     );
   }
 
+  const databaseUrl = requiredString(config, 'DATABASE_SUPABASE', errors);
+  const jwtSecret = requiredString(config, 'JWT_SECRET', errors);
+
+  if (jwtSecret && jwtSecret.length < 32) {
+    errors.push('JWT_SECRET must contain at least 32 characters');
+  }
+
   const validatedConfig = {
     ...config,
     NODE_ENV: nodeEnvironment,
     APP_PORT: integer(config, 'APP_PORT', 3000, errors),
-    DATABASE_SUPABASE: requiredString(config, 'DATABASE_SUPABASE', errors),
+    TRUST_PROXY: boolean(config, 'TRUST_PROXY', false, errors),
+    CORS_ORIGINS: optionalString(
+      config,
+      'CORS_ORIGINS',
+      'http://localhost:5173',
+      errors,
+    ),
+    DATABASE_SUPABASE: databaseUrl,
     DATABASE_SSL: boolean(config, 'DATABASE_SSL', true, errors),
     DATABASE_SYNCHRONIZE: boolean(
       config,
@@ -105,10 +119,12 @@ export function validateEnvironment(
       false,
       errors,
     ),
-    JWT_SECRET: requiredString(config, 'JWT_SECRET', errors),
+    JWT_SECRET: jwtSecret,
     JWT_EXPIRES_IN: requiredString(config, 'JWT_EXPIRES_IN', errors),
     REDIS_HOST: optionalString(config, 'REDIS_HOST', 'localhost', errors),
     REDIS_PORT: integer(config, 'REDIS_PORT', 6379, errors),
+    REDIS_PASSWORD: optionalString(config, 'REDIS_PASSWORD', '', errors),
+    REDIS_TLS: boolean(config, 'REDIS_TLS', false, errors),
     REFRESH_TOKEN_EXPIRES_IN: integer(
       config,
       'REFRESH_TOKEN_EXPIRES_IN',

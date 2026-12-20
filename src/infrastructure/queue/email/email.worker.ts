@@ -1,8 +1,15 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Job, Worker } from 'bullmq';
+import Redis from 'ioredis';
 
 import { EmailService } from '../email/email.service';
+import { redisOptions } from '../../redis/redis-options';
 
 interface EmailJob {
   userId: number;
@@ -12,7 +19,9 @@ interface EmailJob {
 
 @Injectable()
 export class EmailWorker implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(EmailWorker.name);
   private worker!: Worker<EmailJob>;
+  private connection!: Redis;
 
   constructor(
     private readonly emailService: EmailService,
@@ -20,6 +29,10 @@ export class EmailWorker implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
+    this.connection = new Redis({
+      ...redisOptions(this.configService),
+      maxRetriesPerRequest: null,
+    });
     this.worker = new Worker<EmailJob>(
       'email',
       async (job: Job<EmailJob>) => {
@@ -52,33 +65,31 @@ export class EmailWorker implements OnModuleInit, OnModuleDestroy {
         }
       },
       {
-        connection: {
-          host: this.configService.getOrThrow<string>('REDIS_HOST'),
-          port: this.configService.getOrThrow<number>('REDIS_PORT'),
-        },
+        connection: this.connection,
       },
     );
 
     this.worker.on('active', (job) => {
-      console.log(`[EmailWorker] Processando Job: ${job.id}`);
+      this.logger.log(`Processando job: ${job.id}`);
     });
 
     this.worker.on('completed', (job) => {
-      console.log(`[EmailWorker] Job concluído: ${job.id}`);
+      this.logger.log(`Job concluído: ${job.id}`);
     });
 
     this.worker.on('failed', (job, error) => {
-      console.error(`[EmailWorker] Job falhou: ${job?.id}`, error.message);
+      this.logger.error(`Job falhou: ${job?.id}`, error.stack);
     });
 
     this.worker.on('error', (error) => {
-      console.error('[EmailWorker] Erro no Worker:', error.message);
+      this.logger.error('Erro no worker', error.stack);
     });
 
-    console.log('Email Worker iniciado.');
+    this.logger.log('Email worker iniciado');
   }
 
   async onModuleDestroy(): Promise<void> {
     await this.worker.close();
+    this.connection.disconnect();
   }
 }

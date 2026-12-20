@@ -10,7 +10,7 @@ export class RolesService {
   async findById(id: number): Promise<RoleEntity> {
     const role = await this.repository.findById(id);
 
-    if (!role) {
+    if (!role || !role.isActive) {
       throw new NotFoundException('Perfil não encontrado.');
     }
 
@@ -20,7 +20,7 @@ export class RolesService {
   async findByName(name: string): Promise<RoleEntity> {
     const role = await this.repository.findByName(name);
 
-    if (!role) {
+    if (!role || !role.isActive) {
       throw new NotFoundException('Perfil não encontrado.');
     }
 

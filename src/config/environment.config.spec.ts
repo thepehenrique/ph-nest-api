@@ -3,7 +3,7 @@ import { validateEnvironment } from './environment.config';
 describe('validateEnvironment', () => {
   const validEnvironment = {
     DATABASE_SUPABASE: 'postgresql://user:password@localhost:5432/database',
-    JWT_SECRET: 'test-secret',
+    JWT_SECRET: 'test-secret-with-at-least-32-characters',
     JWT_EXPIRES_IN: '15m',
     SMTP_HOST: 'smtp.example.com',
     SMTP_USER: 'user',

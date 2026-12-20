@@ -30,9 +30,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = exceptionResponse;
       } else {
         const { message: responseMessage } =
-          exceptionResponse as HttpExceptionResponse;
+          exceptionResponse as Partial<HttpExceptionResponse>;
 
-        message = responseMessage;
+        message = responseMessage ?? exception.message;
       }
     } else {
       message = 'Internal server error';
@@ -43,6 +43,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       timestamp: new Date().toISOString(),
       path: request.url,
       method: request.method,
+      requestId: response.getHeader('x-request-id'),
       message,
     });
   }

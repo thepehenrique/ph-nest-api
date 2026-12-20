@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEmail, IsString } from 'class-validator';
+import { MaxPasswordBytes } from '../../../common/validators/max-password-bytes.decorator';
 
 export class LoginDto {
   @ApiProperty()
@@ -8,5 +9,6 @@ export class LoginDto {
 
   @ApiProperty()
   @IsString()
+  @MaxPasswordBytes()
   password: string;
 }

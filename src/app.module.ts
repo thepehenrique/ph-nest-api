@@ -10,6 +10,7 @@ import { QueueModule } from './infrastructure/queue/queue.module';
 import { EmailModule } from './infrastructure/queue/email/email.module';
 import { ChatModule } from './features/chat/chat.module';
 import { validateEnvironment } from './config/environment.config';
+import { HealthModule } from './features/health/health.module';
 
 @Module({
   imports: [
@@ -28,7 +29,7 @@ import { validateEnvironment } from './config/environment.config';
         return {
           type: 'postgres' as const,
           url: configService.getOrThrow<string>('DATABASE_SUPABASE'),
-          ssl: useSsl ? { rejectUnauthorized: false } : false,
+          ssl: useSsl ? { rejectUnauthorized: true } : false,
           entities: [__dirname + '/**/*.entity{.ts,.js}'],
           synchronize:
             isDevelopment &&
@@ -46,6 +47,7 @@ import { validateEnvironment } from './config/environment.config';
     QueueModule,
     EmailModule,
     ChatModule,
+    HealthModule,
   ],
 })
 export class AppModule {}
